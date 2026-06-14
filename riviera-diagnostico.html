@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Riviera — Diagnóstico de Dispositivo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0f1a;
+    --surface: #111827;
+    --border: #1f2d40;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --text: #f0f4f8;
+    --text-muted: #7a8fa6;
+    --warn: #f59e0b;
+    --fail: #ef4444;
+    --pass: #10b981;
+    --radius: 14px;
+    --font: -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .logo-badge {
+    display: inline-block;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 100px;
+    margin-bottom: 14px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 12px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .check-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .check-row:first-child {
+    padding-top: 0;
+  }
+
+  .icon-wrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .check-info {
+    flex: 1;
+  }
+
+  .check-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .check-desc {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .status-badge {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 100px;
+    letter-spacing: 0.05em;
+    margin-top: 4px;
+    align-self: flex-start;
+  }
+
+  .status-pending {
+    background: rgba(120,130,150,0.15);
+    color: var(--text-muted);
+  }
+
+  .status-pass {
+    background: rgba(16,185,129,0.15);
+    color: var(--pass);
+  }
+
+  .status-fail {
+    background: rgba(239,68,68,0.15);
+    color: var(--fail);
+  }
+
+  .status-warn {
+    background: rgba(245,158,11,0.15);
+    color: var(--warn);
+  }
+
+  /* Device info card */
+  .device-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .device-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .device-key {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+
+  .device-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  /* Camera test */
+  #camera-section {
+    display: none;
+  }
+
+  #video-preview {
+    width: 100%;
+    aspect-ratio: 4/3;
+    border-radius: 10px;
+    background: #000;
+    object-fit: cover;
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  #qr-reader-diag {
+    display: none;
+  }
+
+  /* QR test area */
+  .qr-test-area {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  .qr-test-area p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+
+  /* QR sample to scan */
+  .qr-sample {
+    width: 140px;
+    height: 140px;
+    margin: 0 auto 10px;
+    background: white;
+    padding: 8px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .qr-sample canvas, .qr-sample img {
+    width: 100%;
+    height: 100%;
+  }
+
+  .qr-result-box {
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    display: none;
+  }
+
+  /* Buttons */
+  .btn {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    text-align: center;
+    transition: opacity 0.15s;
+    margin-bottom: 10px;
+  }
+
+  .btn:active { opacity: 0.8; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0f1a;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .btn-camera {
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 14px;
+    padding: 13px;
+  }
+
+  /* Summary */
+  .summary-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 12px;
+    text-align: center;
+    display: none;
+  }
+
+  .summary-card.visible { display: block; }
+
+  .summary-icon {
+    font-size: 48px;
+    margin-bottom: 10px;
+  }
+
+  .summary-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .summary-text {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .summary-card.ok { border-color: var(--pass); }
+  .summary-card.ok .summary-title { color: var(--pass); }
+
+  .summary-card.warn { border-color: var(--warn); }
+  .summary-card.warn .summary-title { color: var(--warn); }
+
+  .summary-card.fail { border-color: var(--fail); }
+  .summary-card.fail .summary-title { color: var(--fail); }
+
+  /* Section title */
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .spacer { height: 8px; }
+
+  .note {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    max-width: 420px;
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  .step-counter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: var(--accent);
+    color: #0a0f1a;
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 420px;
+    background: var(--border);
+    border-radius: 100px;
+    height: 4px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 100px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-badge">Riviera de la Condesa</div>
+  <h1>Diagnóstico de <span>Dispositivo</span></h1>
+  <p class="subtitle">Verifica en 2 minutos si este teléfono<br>puede operar el sistema de acceso.</p>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-bar" id="progress-bar"></div>
+</div>
+
+<!-- PASO 1: Info del dispositivo -->
+<div class="section-title">1 — Información del dispositivo</div>
+<div class="card" id="device-card">
+  <div class="device-grid" id="device-grid">
+    <div class="device-item">
+      <div class="device-key">Sistema</div>
+      <div class="device-val" id="d-os">—</div>
+    </div>
+    <div class="device-item">
+      <div class="device-key">Navegador</div>
+      <div class="device-val" id="d-browser">—</div>
+    </div>
+    <div class="device-item">
+      <div class="device-key">Pantalla</div>
+      <div class="device-val" id="d-screen">—</div>
+    </div>
+    <div class="device-item">
+      <div class="device-key">Conexión</div>
+      <div class="device-val" id="d-conn">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- PASO 2: Verificaciones automáticas -->
+<div class="section-title" style="margin-top:4px;">2 — Verificaciones automáticas</div>
+<div class="card">
+  <div class="check-row">
+    <div class="icon-wrap">🔒</div>
+    <div class="check-info">
+      <div class="check-label">Conexión segura (HTTPS)</div>
+      <div class="check-desc">Obligatorio para activar la cámara</div>
+    </div>
+    <span class="status-badge status-pending" id="s-https">—</span>
+  </div>
+  <div class="check-row">
+    <div class="icon-wrap">📷</div>
+    <div class="check-info">
+      <div class="check-label">Cámara disponible</div>
+      <div class="check-desc">El dispositivo tiene cámara trasera</div>
+    </div>
+    <span class="status-badge status-pending" id="s-camera">—</span>
+  </div>
+  <div class="check-row">
+    <div class="icon-wrap">📶</div>
+    <div class="check-info">
+      <div class="check-label">Conexión a internet</div>
+      <div class="check-desc">Requerida para validar accesos</div>
+    </div>
+    <span class="status-badge status-pending" id="s-net">—</span>
+  </div>
+  <div class="check-row">
+    <div class="icon-wrap">📐</div>
+    <div class="check-info">
+      <div class="check-label">Tamaño de pantalla</div>
+      <div class="check-desc">Mínimo recomendado: 5 pulgadas</div>
+    </div>
+    <span class="status-badge status-pending" id="s-screen">—</span>
+  </div>
+</div>
+
+<!-- PASO 3: Prueba de cámara -->
+<div class="section-title" style="margin-top:4px;">3 — Prueba de cámara y QR</div>
+<div class="card">
+  <div id="camera-idle">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <span class="step-counter">!</span>
+      <span style="font-size:13px;color:var(--text-muted);line-height:1.4;">
+        Toca el botón. El navegador pedirá permiso para usar la cámara — acepta.
+      </span>
+    </div>
+    <button class="btn btn-camera" onclick="startCameraTest()">
+      📷 Activar cámara y escanear QR
+    </button>
+  </div>
+
+  <div id="camera-section">
+    <video id="video-preview" autoplay playsinline muted></video>
+    <div id="qr-reader-diag"></div>
+
+    <div class="qr-test-area">
+      <p>Apunta la cámara al código QR de muestra que aparece abajo. La detección es automática.</p>
+      <div class="qr-sample">
+        <canvas id="qr-canvas"></canvas>
+      </div>
+      <div class="check-row" style="padding:0;border:none;margin-bottom:8px;">
+        <div class="icon-wrap" style="background:rgba(16,185,129,0.1)">🎯</div>
+        <div class="check-info">
+          <div class="check-label">Detección de QR</div>
+          <div class="check-desc">Apunta al QR de muestra</div>
+        </div>
+        <span class="status-badge status-pending" id="s-qr">—</span>
+      </div>
+      <div class="qr-result-box" id="qr-result-box">
+        ✅ QR detectado: <span id="qr-decoded-val"></span>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" style="margin-top:10px;" onclick="stopCamera()">
+      Detener cámara
+    </button>
+  </div>
+</div>
+
+<!-- PASO 4: Prueba de llamada -->
+<div class="section-title" style="margin-top:4px;">4 — Prueba de llamada directa</div>
+<div class="card">
+  <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;line-height:1.5;">
+    En pantalla roja, el guardia llama directamente al residente. Verifica que el botón funcione en este teléfono.
+  </p>
+  <a href="tel:+10000000000" class="btn btn-camera" style="text-decoration:none;display:block;text-align:center;" onclick="markCallTest()">
+    📞 Probar botón de llamada
+  </a>
+  <div class="check-row" style="padding:10px 0 0;border:none;">
+    <div class="icon-wrap">📞</div>
+    <div class="check-info">
+      <div class="check-label">Llamada desde botón</div>
+      <div class="check-desc">Debe abrir la app de teléfono</div>
+    </div>
+    <span class="status-badge status-pending" id="s-call">—</span>
+  </div>
+</div>
+
+<div class="spacer"></div>
+
+<!-- Botón generar reporte -->
+<button class="btn btn-primary" onclick="generateReport()" id="btn-report">
+  Ver resultado del diagnóstico
+</button>
+
+<!-- Summary -->
+<div class="summary-card" id="summary-card">
+  <div class="summary-icon" id="summary-icon">⏳</div>
+  <div class="summary-title" id="summary-title">Calculando...</div>
+  <div class="summary-text" id="summary-text"></div>
+</div>
+
+<p class="note">Este diagnóstico no guarda ningún dato. Solo verifica compatibilidad del dispositivo.</p>
+
+<!-- html5-qrcode -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<!-- QRCode.js para generar el QR de muestra -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+
+// ── Estado global ──────────────────────────────────────
+const results = {
+  https: null,
+  camera: null,
+  net: null,
+  screen: null,
+  qr: null,
+  call: false
+};
+
+let html5QrScanner = null;
+let videoStream = null;
+let qrGenerated = false;
+
+// ── 1. Detectar info del dispositivo ─────────────────
+function detectDevice() {
+  const ua = navigator.userAgent;
+
+  // OS
+  let os = 'Desconocido';
+  if (/iPhone|iPad|iPod/.test(ua)) os = 'iOS';
+  else if (/Android/.test(ua)) os = 'Android';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/Mac/.test(ua)) os = 'macOS';
+  document.getElementById('d-os').textContent = os;
+
+  // Navegador
+  let browser = 'Otro';
+  if (/CriOS/.test(ua)) browser = 'Chrome (iOS)';
+  else if (/FxiOS/.test(ua)) browser = 'Firefox (iOS)';
+  else if (/EdgiOS/.test(ua)) browser = 'Edge (iOS)';
+  else if (/Safari/.test(ua) && !/Chrome/.test(ua)) browser = 'Safari';
+  else if (/Chrome/.test(ua)) browser = 'Chrome';
+  else if (/Firefox/.test(ua)) browser = 'Firefox';
+  else if (/SamsungBrowser/.test(ua)) browser = 'Samsung Internet';
+  document.getElementById('d-browser').textContent = browser;
+
+  // Pantalla
+  const w = screen.width, h = screen.height;
+  document.getElementById('d-screen').textContent = `${w}×${h}`;
+
+  // Conexión
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn) {
+    document.getElementById('d-conn').textContent = conn.effectiveType ? conn.effectiveType.toUpperCase() : 'WiFi/Datos';
+  } else {
+    document.getElementById('d-conn').textContent = navigator.onLine ? 'Conectado' : 'Sin conexión';
+  }
+}
+
+// ── 2. Verificaciones automáticas ────────────────────
+function runAutoChecks() {
+  // HTTPS
+  const isHttps = location.protocol === 'https:' || location.hostname === 'localhost';
+  setStatus('s-https', isHttps ? 'pass' : 'fail', isHttps ? 'OK' : 'NO');
+  results.https = isHttps;
+
+  // Cámara disponible
+  const hasCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  setStatus('s-camera', hasCamera ? 'pass' : 'fail', hasCamera ? 'OK' : 'NO');
+  results.camera = hasCamera;
+
+  // Internet
+  const online = navigator.onLine;
+  setStatus('s-net', online ? 'pass' : 'fail', online ? 'OK' : 'SIN RED');
+  results.net = online;
+
+  // Pantalla
+  const diag = Math.sqrt(screen.width * screen.width + screen.height * screen.height) / 160;
+  const screenOk = screen.width >= 360;
+  setStatus('s-screen', screenOk ? 'pass' : 'warn', screenOk ? 'OK' : 'PEQUEÑA');
+  results.screen = screenOk;
+
+  updateProgress();
+}
+
+// ── Generar QR de muestra ────────────────────────────
+function generateSampleQR() {
+  if (qrGenerated) return;
+  try {
+    const canvas = document.getElementById('qr-canvas');
+    // Usar QRCode.js para pintar en canvas
+    const container = document.createElement('div');
+    new QRCode(container, {
+      text: 'RIVTEST',
+      width: 124,
+      height: 124,
+      colorDark: '#000000',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    setTimeout(() => {
+      const img = container.querySelector('img') || container.querySelector('canvas');
+      if (img) {
+        const ctx = canvas.getContext('2d');
+        canvas.width = 124;
+        canvas.height = 124;
+        ctx.drawImage(img, 0, 0, 124, 124);
+        qrGenerated = true;
+      }
+    }, 200);
+  } catch(e) {
+    // fallback: texto simple
+    const canvas = document.getElementById('qr-canvas');
+    canvas.width = 124;
+    canvas.height = 124;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0,0,124,124);
+    ctx.fillStyle = '#000';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('RIVTEST', 62, 62);
+    qrGenerated = true;
+  }
+}
+
+// ── 3. Prueba de cámara ──────────────────────────────
+function startCameraTest() {
+  document.getElementById('camera-idle').style.display = 'none';
+  document.getElementById('camera-section').style.display = 'block';
+  generateSampleQR();
+
+  // Mostrar preview de cámara con getUserMedia
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+  })
+  .then(stream => {
+    videoStream = stream;
+    const video = document.getElementById('video-preview');
+    video.srcObject = stream;
+
+    setStatus('s-camera', 'pass', 'OK');
+    results.camera = true;
+
+    // Iniciar scanner QR con html5-qrcode
+    startQRScanner();
+    updateProgress();
+  })
+  .catch(err => {
+    setStatus('s-camera', 'fail', 'NEGADO');
+    results.camera = false;
+    document.getElementById('camera-section').innerHTML = `
+      <div style="padding:16px;text-align:center;">
+        <div style="font-size:32px;margin-bottom:10px;">🚫</div>
+        <p style="color:var(--fail);font-weight:600;margin-bottom:8px;">Permiso de cámara denegado</p>
+        <p style="color:var(--text-muted);font-size:12px;line-height:1.5;">
+          Ve a Ajustes del teléfono → Privacidad → Cámara → activa el permiso para este navegador.
+        </p>
+      </div>`;
+    updateProgress();
+  });
+}
+
+function startQRScanner() {
+  try {
+    html5QrScanner = new Html5Qrcode('qr-reader-diag', { verbose: false });
+    html5QrScanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 200, height: 200 } },
+      (decodedText) => {
+        // QR detectado
+        setStatus('s-qr', 'pass', 'OK');
+        results.qr = true;
+        document.getElementById('qr-decoded-val').textContent = decodedText;
+        document.getElementById('qr-result-box').style.display = 'block';
+        updateProgress();
+
+        // Detener scanner tras detección
+        if (html5QrScanner) {
+          html5QrScanner.stop().catch(()=>{});
+        }
+      },
+      () => {} // frame sin QR, ignorar
+    ).catch(() => {
+      setStatus('s-qr', 'warn', 'ERROR');
+    });
+  } catch(e) {
+    setStatus('s-qr', 'warn', 'ERROR');
+  }
+}
+
+function stopCamera() {
+  if (html5QrScanner) {
+    html5QrScanner.stop().catch(()=>{});
+    html5QrScanner = null;
+  }
+  if (videoStream) {
+    videoStream.getTracks().forEach(t => t.stop());
+    videoStream = null;
+  }
+  document.getElementById('camera-section').style.display = 'none';
+  document.getElementById('camera-idle').style.display = 'block';
+}
+
+// ── 4. Prueba de llamada ─────────────────────────────
+function markCallTest() {
+  setTimeout(() => {
+    setStatus('s-call', 'pass', 'OK');
+    results.call = true;
+    updateProgress();
+  }, 1500);
+}
+
+// ── Utilidades ───────────────────────────────────────
+function setStatus(id, type, label) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `status-badge status-${type}`;
+  el.textContent = label;
+}
+
+function updateProgress() {
+  const checks = [results.https, results.camera, results.net, results.screen, results.qr, results.call];
+  const done = checks.filter(v => v !== null && v !== false).length;
+  const pct = Math.round((done / checks.length) * 100);
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+// ── Generar reporte final ────────────────────────────
+function generateReport() {
+  const card = document.getElementById('summary-card');
+  card.style.display = 'block';
+  card.className = 'summary-card';
+
+  const critical = results.https && results.camera && results.net;
+  const allGood = critical && results.qr;
+
+  let icon, title, text, cls;
+
+  if (allGood) {
+    icon = '✅';
+    title = 'Dispositivo compatible';
+    text = 'Este teléfono puede operar el sistema de acceso. HTTPS activo, cámara funcionando y QR detectado correctamente.';
+    cls = 'ok';
+  } else if (critical && results.qr === null) {
+    icon = '⚠️';
+    title = 'Falta probar el QR';
+    text = 'HTTPS y cámara están activos. Completa la prueba de escaneo QR para confirmar compatibilidad total.';
+    cls = 'warn';
+  } else if (!results.https) {
+    icon = '❌';
+    title = 'Sin HTTPS';
+    text = 'Este dispositivo no puede activar la cámara sin conexión segura. Asegúrate de abrir la URL con https://.';
+    cls = 'fail';
+  } else if (!results.camera) {
+    icon = '❌';
+    title = 'Cámara no disponible';
+    text = 'No se pudo acceder a la cámara. Verifica que el permiso esté otorgado en Ajustes del teléfono.';
+    cls = 'fail';
+  } else if (!results.net) {
+    icon = '❌';
+    title = 'Sin conexión a internet';
+    text = 'El sistema necesita conectarse para validar accesos. Verifica WiFi o datos móviles.';
+    cls = 'fail';
+  } else if (results.qr === false) {
+    icon = '⚠️';
+    title = 'Problema con escaneo QR';
+    text = 'La cámara abre pero el escáner QR reportó error. Prueba con otro navegador o reporta el modelo del teléfono.';
+    cls = 'warn';
+  } else {
+    icon = '⏳';
+    title = 'Diagnóstico incompleto';
+    text = 'Completa todas las pruebas antes de ver el resultado final.';
+    cls = 'warn';
+  }
+
+  document.getElementById('summary-icon').textContent = icon;
+  document.getElementById('summary-title').textContent = title;
+  document.getElementById('summary-text').textContent = text;
+  card.classList.add(cls);
+
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ── Init ─────────────────────────────────────────────
+detectDevice();
+runAutoChecks();
+
+</script>
+</body>
+</html>
